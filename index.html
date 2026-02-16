@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticketify AI Assistant</title>
+<style>
+body{
+  background:#05050c;
+  color:white;
+  font-family:Arial;
+  margin:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+.app{
+  width:100%;
+  max-width:700px;
+  height:95vh;
+  background:#0b0b14;
+  border-radius:15px;
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 0 30px #8b00ff55;
+}
+.header{
+  padding:15px;
+  text-align:center;
+  font-weight:bold;
+  color:#b266ff;
+  border-bottom:1px solid #1a1a2a;
+}
+.chat{
+  flex:1;
+  padding:15px;
+  overflow-y:auto;
+}
+.bubble{
+  max-width:75%;
+  padding:10px 14px;
+  margin:8px 0;
+  border-radius:12px;
+  font-size:14px;
+  line-height:1.4;
+}
+.ai{
+  background:#12122a;
+  color:#cfa8ff;
+  border:1px solid #8b00ff55;
+}
+.user{
+  background:#8b00ff;
+  color:white;
+  align-self:flex-end;
+}
+.buttons{
+  padding:10px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.btn{
+  background:#111;
+  border:2px solid #8b00ff;
+  color:white;
+  padding:12px 18px;
+  border-radius:12px;
+  cursor:pointer;
+  font-size:15px;
+  transition:0.2s;
+}
+.btn:hover{
+  box-shadow:0 0 16px #8b00ff;
+}
+.discord{
+  background:#5865F2;
+  border:none;
+  box-shadow:0 0 18px #5865F2;
+}
+.typing{
+  font-style:italic;
+  opacity:0.7;
+}
+.adminPanel{
+  background:#000;
+  padding:10px;
+  border-top:1px solid #222;
+  display:none;
+}
+textarea{
+  width:100%;
+  height:150px;
+  background:#05050c;
+  color:white;
+  border:1px solid #8b00ff;
+  border-radius:8px;
+  padding:8px;
+}
+@media(max-width:700px){
+  .app{height:100vh;border-radius:0;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">🤖 Ticketify AI Assistant</div>
+  <div id="chat" class="chat"></div>
+  <div id="buttons" class="buttons"></div>
+
+  <div class="adminPanel" id="adminPanel">
+    <b>ADMIN JSON CONFIG</b>
+    <textarea id="jsonEditor"></textarea>
+    <button class="btn" onclick="saveJSON()">Sauvegarder IA</button>
+    <button class="btn" onclick="copyJSON()">Copier JSON</button>
+  </div>
+</div>
+
+<script>
+// ====== TREE COMPLET ======
+let tree = {
+  start:{text:"Bonjour 👋 Que puis-je faire pour toi ?", options:[
+    {label:"Le système de ticket ne répond pas", next:"ticket"},
+    {label:"Le bot ne répond pas", next:"bot"},
+    {label:"Problèmes de rôle", next:"roles"},
+    {label:"Erreur de permissions", next:"permissions"},
+    {label:"Aide générale", next:"help"},
+    {label:"FAQ rapide", next:"faq"},
+    {label:"Problème de notifications", next:"notifications"},
+    {label:"Problème de logs", next:"logs"},
+    {label:"Problème de serveur", next:"server"},
+    {label:"Problème d'intégration", next:"integration"},
+    {label:"Problème d'embed", next:"embed"},
+    {label:"Problème de commandes", next:"commands"},
+    {label:"Problème de données", next:"data"},
+    {label:"Problème de sécurité", next:"security"},
+    {label:"Bug visuel", next:"visualBug"},
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème", next:"unknown"}
+  ]},
+
+  // ========== TICKETS ==========
+  ticket:{text:"Quel problème avec le système de ticket ?", options:[
+    {label:"Je ne reçois pas mes tickets", next:"ticketReceive"},
+    {label:"Les tickets restent ouverts", next:"ticketOpen"},
+    {label:"Erreur dans le ticket", next:"ticketError"},
+    {label:"Ticket supprimé par erreur", next:"ticketDeleted"},
+    {label:"Impossible de créer un ticket", next:"ticketCreateFail"},
+    {label:"Ticket en doublon", next:"ticketDuplicate"},
+    {label:"Message d'erreur", next:"ticketErrorMsg"},
+    {label:"Problème de catégorie", next:"ticketCategory"},
+    {label:"Ticket ne se ferme pas", next:"ticketNotClose"},
+    {label:"Problème de notification ticket", next:"ticketNotif"},
+    {label:"Ticket visible pour tout le monde", next:"ticketPrivacy"},
+    {label:"Problème d'embed ticket", next:"ticketEmbed"},
+    {label:"Ticket vide", next:"ticketEmpty"},
+    {label:"Problème d'assignation", next:"ticketAssign"},
+    {label:"Ticket marqué comme résolu mais pas fermé", next:"ticketResolved"},
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème ticket", next:"unknown"}
+  ]},
+
+  ticketReceive:{text:"Vérifie que le bot a les permissions DM et que tu as un rôle valide. Si le problème persiste, contacte le staff.", options:[
+    {label:"Toujours pas", next:"unknown"},
+    {label:"Résolu", next:"start"}
+  ]},
+  ticketOpen:{text:"Redémarre le bot et vérifie le channel ticket.", options:[
+    {label:"Toujours pas", next:"unknown"},
+    {label:"Résolu", next:"start"}
+  ]},
+  ticketError:{text:"Essaie de recréer un ticket ou contacte le staff si le problème persiste.", options:[
+    {label:"Toujours pas", next:"unknown"},
+    {label:"Résolu", next:"start"}
+  ]},
+  ticketDeleted:{text:"Le ticket a été supprimé. Demande au staff de le recréer.", options:[
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème", next:"unknown"}
+  ]},
+  ticketCreateFail:{text:"Vérifie que tu as un rôle valide et que le bot a les permissions nécessaires.", options:[
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème", next:"unknown"}
+  ]},
+  ticketDuplicate:{text:"Supprime le ticket en doublon ou contacte le staff.", options:[
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème", next:"unknown"}
+  ]},
+  ticketErrorMsg:{text:"Note le message d'erreur et contacte le staff si nécessaire.", options:[
+    {label:"Retour au menu", next:"start"}
+  ]},
+  ticketCategory:{text:"Utilise /config_ticket pour définir ou modifier la catégorie des tickets.", options:[
+    {label:"Retour au menu", next:"start"}
+  ]},
+  ticketNotClose:{text:"Essaie la commande /close manuellement.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketNotif:{text:"Vérifie les notifications et rôles assignés aux tickets.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketPrivacy:{text:"Vérifie les permissions du channel.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketEmbed:{text:"Vérifie les embeds et permissions d'envoi du bot.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketEmpty:{text:"Si le ticket est vide, demande à l'utilisateur de réessayer.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketAssign:{text:"Vérifie les rôles assignés et permissions du bot.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  ticketResolved:{text:"Vérifie la commande /close et la configuration du bot.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+
+  // ========== BOT ==========
+  bot:{text:"Problèmes du bot ?", options:[
+    {label:"Le bot ne répond pas aux commandes", next:"botNoCommand"},
+    {label:"Bot en crash", next:"botCrash"},
+    {label:"Bot offline", next:"botOffline"},
+    {label:"Bot lent", next:"botSlow"},
+    {label:"Erreur de permissions", next:"botPerm"},
+    {label:"Bot ne DM pas", next:"botNoDM"},
+    {label:"Retour au menu", next:"start"},
+    {label:"Autre problème bot", next:"unknown"}
+  ]},
+  botNoCommand:{text:"Vérifie le préfixe / et les permissions.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  botCrash:{text:"Redémarre le bot et vérifie les logs.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  botOffline:{text:"Vérifie si le bot est en ligne et les permissions réseau.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  botSlow:{text:"Le bot peut être surchargé, attends quelques minutes.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  botPerm:{text:"Vérifie les permissions Admin et les channels du bot.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+  botNoDM:{text:"Vérifie que le bot peut envoyer des DMs et que l'utilisateur peut en recevoir.", options:[
+    {label:"Résolu", next:"start"},
+    {label:"Toujours pas", next:"unknown"}
+  ]},
+
+  // ========== FAQ ==========
+  faq:{text:"FAQ rapide – Ticketify 📚 Sélectionnez une question :", options:[
+    {label:"Qu’est-ce que Ticketify ?", next:"faq1"},
+    {label:"Comment inviter Ticketify ?", next:"faq2"},
+    {label:"Ticketify est-il gratuit ?", next:"faq3"},
+    {label:"Comment créer un ticket ?", next:"faq4"},
+    {label:"Comment fermer un ticket ?", next:"faq5"},
+    {label:"Comment changer la catégorie des tickets ?", next:"faq6"},
+    {label:"Comment donner un rôle support ?", next:"faq7"},
+    {label:"Qui peut consulter tickets et logs ?", next:"faq8"},
+    {label:"Le bot ne répond pas à mes commandes", next:"faq9"},
+    {label:"Réouvrir un ticket fermé", next:"faq10"},
+    {label:"Comment contacter l’équipe Ticketify ?", next:"faq11"},
+    {label:"Retour au menu", next:"start"}
+  ]},
+  faq1:{text:"Ticketify est un bot pour tous les serveurs Discord, pas seulement pour le support. Il permet de gérer des tickets facilement.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq2:{text:"Rejoignez notre serveur officiel pour obtenir le lien d’invitation : https://discord.gg/bueYYXnt4g", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq3:{text:"Oui ! Ticketify est 100% gratuit, toutes les fonctionnalités sont accessibles sans abonnement.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq4:{text:"Utilisez le bouton Créer un ticket dans le salon dédié.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq5:{text:"Cliquez sur le bouton Fermer le ticket. ⚠️ NE JAMAIS SUPPRIMER UN TICKET MANUELLEMENT ⚠️", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq6:{text:"Utilisez /config_ticket pour modifier la catégorie des tickets.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq7:{text:"Utilisez /config_ticket, cliquez sur Sélectionner un membre, puis choisissez le membre à ajouter.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq8:{text:"Seuls les administrateurs peuvent consulter les tickets et logs dans le salon prévu à cet effet.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq9:{text:"Vérifiez que Ticketify a les permissions nécessaires. Essayez de redémarrer le bot ou contactez le support via un ticket.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq10:{text:"Contactez un administrateur pour réouvrir un ticket fermé.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+  faq11:{text:"Créez un ticket dans le serveur support pour obtenir de l’aide.", options:[{label:"Retour à la FAQ", next:"faq"}]},
+
+  // ========== UNKNOWN ==========
+  unknown:{text:"Je ne peux pas résoudre ce problème. Contacte le staff 👇", options:[
+    {label:"Ouvrir Discord", discord:true}
+  ]},
+
+  // branches fictives pour complétude
+  roles:{text:"Vérifiez la configuration des rôles sur votre serveur.", options:[{label:"Retour au menu", next:"start"}]},
+  permissions:{text:"Vérifiez les permissions de votre serveur.", options:[{label:"Retour au menu", next:"start"}]},
+  notifications:{text:"Vérifiez les notifications et rôles assignés.", options:[{label:"Retour au menu", next:"start"}]},
+  logs:{text:"Consultez les logs du bot pour détecter les erreurs.", options:[{label:"Retour au menu", next:"start"}]},
+  server:{text:"Vérifiez la configuration de votre serveur.", options:[{label:"Retour au menu", next:"start"}]},
+  integration:{text:"Vérifiez vos intégrations et webhooks.", options:[{label:"Retour au menu", next:"start"}]},
+  embed:{text:"Vérifiez vos embeds et permissions du bot.", options:[{label:"Retour au menu", next:"start"}]},
+  commands:{text:"Vérifiez les commandes disponibles et préfixe /.", options:[{label:"Retour au menu", next:"start"}]},
+  data:{text:"Vérifiez la gestion des données du bot.", options:[{label:"Retour au menu", next:"start"}]},
+  security:{text:"Vérifiez la sécurité de votre serveur et permissions.", options:[{label:"Retour au menu", next:"start"}]},
+  visualBug:{text:"Signalez les bugs visuels au support.", options:[{label:"Retour au menu", next:"start"}]}
+};
+
+// ====== FONCTIONS ======
+const chat = document.getElementById("chat");
+const buttonsDiv = document.getElementById("buttons");
+const adminPanel = document.getElementById("adminPanel");
+const jsonEditor = document.getElementById("jsonEditor");
+
+function bubble(text,type="ai"){
+  const div=document.createElement("div");
+  div.className="bubble "+type;
+  div.innerText=text;
+  chat.appendChild(div);
+  chat.scrollTop=chat.scrollHeight;
+}
+
+function typing(){
+  const div=document.createElement("div");
+  div.className="bubble ai typing";
+  div.innerText="L'IA réfléchit...";
+  chat.appendChild(div);
+  return div;
+}
+
+function showOptions(options){
+  buttonsDiv.innerHTML="";
+  options.forEach(opt=>{
+    const btn=document.createElement("button");
+    btn.className="btn";
+    btn.innerText=opt.label;
+    if(opt.discord){
+      btn.className+=" discord";
+      btn.onclick=()=>window.open("https://discord.gg/bueYYXnt4g");
+    } else {
+      btn.onclick=()=>{ bubble(opt.label,"user"); runNode(opt.next); };
+    }
+    buttonsDiv.appendChild(btn);
+  });
+}
+
+function runNode(name){
+  buttonsDiv.innerHTML="";
+  const node=tree[name];
+  const t=typing();
+  setTimeout(()=>{
+    t.remove();
+    bubble(node.text);
+    if(node.options) showOptions(node.options);
+  },700);
+}
+
+// START
+runNode("start");
+
+// ADMIN
+window.admin=()=>{
+  adminPanel.style.display="block";
+  jsonEditor.value=JSON.stringify(tree,null,2);
+};
+
+function saveJSON(){
+  try{
+    tree=JSON.parse(jsonEditor.value);
+    alert("IA mise à jour !");
+  }catch(e){ alert("JSON invalide"); }
+}
+
+function copyJSON(){
+  jsonEditor.select();
+  document.execCommand('copy');
+  alert('JSON copié dans le presse-papier');
+}
+</script>
+</body>
+</html>
